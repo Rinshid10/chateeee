@@ -200,7 +200,7 @@ void main() {
 
         testWidgets('Welcome ($label)', (tester) async {
           await _pump(tester, const WelcomeScreen(), size: size, dark: dark);
-          expect(find.text('Leaf Chat'), findsOneWidget);
+          expect(find.text('radiooooyeeee'), findsOneWidget);
           expect(find.text('Get started'), findsOneWidget);
           expect(tester.takeException(), isNull);
         });

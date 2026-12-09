@@ -88,7 +88,7 @@ class _LockScreen extends ConsumerWidget {
       child: SafeArea(
         child: PinPad(
           title: 'Enter your MPIN',
-          subtitle: 'Leaf Chat is locked.',
+          subtitle: 'radiooooyeeee is locked.',
           onCompleted: (pin) => pinCheckMessage(controller.check(pin)),
           footer: TextButton(
             onPressed: controller.forgetAndSignOut,

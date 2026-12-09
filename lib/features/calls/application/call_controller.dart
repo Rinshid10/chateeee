@@ -35,8 +35,12 @@ class CallState {
   const CallState({
     this.phase = CallPhase.idle,
     this.peer,
+    this.video = false,
     this.muted = false,
     this.speaker = false,
+    this.cameraOn = true,
+    this.frontCamera = true,
+    this.mediaReady = false,
     this.connectedAt,
     this.message,
   });
@@ -45,8 +49,18 @@ class CallState {
 
   /// The other person.
   final Profile? peer;
+
+  /// A video call rather than a voice call.
+  final bool video;
   final bool muted;
   final bool speaker;
+
+  /// Whether we are sending our picture (video calls).
+  final bool cameraOn;
+  final bool frontCamera;
+
+  /// The camera and microphone are open, so our own picture can be shown.
+  final bool mediaReady;
   final DateTime? connectedAt;
   final String? message;
 
@@ -54,13 +68,20 @@ class CallState {
     CallPhase? phase,
     bool? muted,
     bool? speaker,
+    bool? cameraOn,
+    bool? frontCamera,
+    bool? mediaReady,
     DateTime? connectedAt,
   }) {
     return CallState(
       phase: phase ?? this.phase,
       peer: peer,
+      video: video,
       muted: muted ?? this.muted,
       speaker: speaker ?? this.speaker,
+      cameraOn: cameraOn ?? this.cameraOn,
+      frontCamera: frontCamera ?? this.frontCamera,
+      mediaReady: mediaReady ?? this.mediaReady,
       connectedAt: connectedAt ?? this.connectedAt,
       message: message,
     );
@@ -112,17 +133,22 @@ class CallController extends Notifier<CallState> {
 
   // ----------------------------------------------------------------- actions
 
-  /// Calls [peer].
-  Future<void> start(Profile peer) async {
+  /// Calls [peer], with the camera on for a [video] call.
+  Future<void> start(Profile peer, {bool video = false}) async {
     final userId = _userId;
     if (userId == null || _busy) return;
 
     final callId = _uuid.v4();
     _begin(callId, isCaller: true);
-    state = CallState(phase: CallPhase.outgoing, peer: peer);
+    state = CallState(
+      phase: CallPhase.outgoing,
+      peer: peer,
+      video: video,
+      speaker: video,
+    );
 
     try {
-      await _openMedia(callId);
+      await _openMedia(callId, video: video);
       if (_callId != callId) return;
       await _signaling.joinPeer(peer.id, _onSignal);
       if (_callId != callId) return;
@@ -132,6 +158,7 @@ class CallController extends Notifier<CallState> {
         'to': peer.id,
         'name': me?.displayName ?? '',
         'avatar_url': me?.avatarUrl,
+        'video': video,
       });
       _ringTimer = Timer(ringTimeout, () {
         unawaited(_send(CallSignalType.end, {'reason': 'cancelled'}));
@@ -140,6 +167,10 @@ class CallController extends Notifier<CallState> {
     } on CallMicrophoneUnavailable {
       if (_callId == callId) {
         await _finish('Allow microphone access to make calls.');
+      }
+    } on CallCameraUnavailable {
+      if (_callId == callId) {
+        await _finish('Allow camera and microphone access for video calls.');
       }
     } catch (_) {
       if (_callId == callId) await _finish("Couldn't start the call.");
@@ -154,13 +185,17 @@ class CallController extends Notifier<CallState> {
     state = state.copyWith(phase: CallPhase.connecting);
 
     try {
-      await _openMedia(callId);
+      await _openMedia(callId, video: state.video);
       if (_callId != callId) return;
       await _send(CallSignalType.accept);
     } on CallMicrophoneUnavailable {
       if (_callId != callId) return;
       await _send(CallSignalType.end, {'reason': 'declined'});
       await _finish('Allow microphone access to answer calls.');
+    } on CallCameraUnavailable {
+      if (_callId != callId) return;
+      await _send(CallSignalType.end, {'reason': 'declined'});
+      await _finish('Allow camera and microphone access for video calls.');
     } catch (_) {
       if (_callId != callId) return;
       await _send(CallSignalType.end, {'reason': 'declined'});
@@ -185,6 +220,27 @@ class CallController extends Notifier<CallState> {
     final muted = !state.muted;
     _media.setMuted(muted);
     state = state.copyWith(muted: muted);
+  }
+
+  /// Stops or resumes sending our picture.
+  void toggleCamera() {
+    if (!_busy || !state.video) return;
+    final on = !state.cameraOn;
+    _media.setCameraOn(on);
+    state = state.copyWith(cameraOn: on);
+  }
+
+  /// Swaps between the front and back camera.
+  Future<void> switchCamera() async {
+    if (!_busy || !state.video) return;
+    try {
+      await _media.switchCamera();
+      if (ref.mounted && _busy) {
+        state = state.copyWith(frontCamera: !state.frontCamera);
+      }
+    } catch (_) {
+      // Only one camera; nothing to switch to.
+    }
   }
 
   Future<void> toggleSpeaker() async {
@@ -268,9 +324,12 @@ class CallController extends Notifier<CallState> {
       return;
     }
 
+    final video = signal.data['video'] == true;
     _begin(signal.callId, isCaller: false);
     state = CallState(
       phase: CallPhase.incoming,
+      video: video,
+      speaker: video,
       peer: Profile(
         id: signal.from,
         name: (signal.data['name'] as String?) ?? '',
@@ -289,8 +348,9 @@ class CallController extends Notifier<CallState> {
     _isCaller = isCaller;
   }
 
-  Future<void> _openMedia(String callId) {
-    return _media.open(
+  Future<void> _openMedia(String callId, {required bool video}) async {
+    await _media.open(
+      video: video,
       onIce: (candidate) {
         if (_callId == callId) unawaited(_send(CallSignalType.ice, candidate));
       },
@@ -307,6 +367,9 @@ class CallController extends Notifier<CallState> {
         }
       },
     );
+    if (ref.mounted && _callId == callId) {
+      state = state.copyWith(mediaReady: true);
+    }
   }
 
   /// Sends a message about the current call. Never throws.

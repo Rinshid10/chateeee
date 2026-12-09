@@ -76,18 +76,36 @@ class _FakeMedia implements CallMedia {
   _FakeMedia({this.microphone = true});
 
   final bool microphone;
+  bool? video;
   final log = <String>[];
   void Function(bool)? onConnected;
 
   @override
   Future<void> open({
+    required bool video,
     required void Function(Map<String, dynamic> candidate) onIce,
     required void Function(bool connected) onConnected,
   }) async {
-    if (!microphone) throw const CallMicrophoneUnavailable();
+    if (!microphone) {
+      if (video) throw const CallCameraUnavailable();
+      throw const CallMicrophoneUnavailable();
+    }
+    this.video = video;
     this.onConnected = onConnected;
     log.add('open');
   }
+
+  @override
+  Widget localView() => const SizedBox.expand(key: Key('local-video'));
+
+  @override
+  Widget remoteView() => const SizedBox.expand(key: Key('remote-video'));
+
+  @override
+  void setCameraOn(bool on) => log.add('camera $on');
+
+  @override
+  Future<void> switchCamera() async => log.add('switch camera');
 
   @override
   Future<Map<String, dynamic>> createOffer() async {
@@ -274,6 +292,117 @@ void main() {
     expect(maya.call.message, contains('microphone'));
     expect(maya.signaling.sent, isEmpty);
   });
+
+  test('a video call opens the camera on both phones', () async {
+    final network = _Network();
+    final maya = _Phone('maya', network);
+    final liamPhone = _Phone('liam', network);
+    addTearDown(maya.container.dispose);
+    addTearDown(liamPhone.container.dispose);
+
+    await maya.controller.start(liam, video: true);
+    await _settle();
+    expect(maya.call.video, isTrue);
+    expect(maya.media.video, isTrue);
+    expect(liamPhone.call.phase, CallPhase.incoming);
+    expect(liamPhone.call.video, isTrue);
+
+    await liamPhone.controller.accept();
+    await _settle();
+    expect(liamPhone.media.video, isTrue);
+    expect(maya.call.phase, CallPhase.active);
+
+    maya.controller.toggleCamera();
+    expect(maya.call.cameraOn, isFalse);
+    expect(maya.media.log.last, 'camera false');
+    await maya.controller.switchCamera();
+    expect(maya.call.frontCamera, isFalse);
+    expect(maya.media.log.last, 'switch camera');
+  });
+
+  test('camera buttons do nothing on a voice call', () async {
+    final network = _Network();
+    final maya = _Phone('maya', network);
+    addTearDown(maya.container.dispose);
+
+    await maya.controller.start(liam);
+    expect(maya.media.video, isFalse);
+    maya.controller.toggleCamera();
+    await maya.controller.switchCamera();
+    expect(maya.call.cameraOn, isTrue);
+    expect(maya.media.log, ['open']);
+  });
+
+  test('without a camera a video call ends with an explanation', () async {
+    final network = _Network();
+    final maya = _Phone('maya', network, microphone: false);
+    addTearDown(maya.container.dispose);
+
+    await maya.controller.start(liam, video: true);
+    expect(maya.call.phase, CallPhase.ended);
+    expect(maya.call.message, contains('camera'));
+    expect(maya.signaling.sent, isEmpty);
+  });
+
+  for (final size in const [Size(320, 568), Size(430, 932)]) {
+    testWidgets('video call screens fit ($size)', (tester) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      final network = _Network();
+      final maya = _Phone('maya', network);
+      final liamPhone = _Phone('liam', network);
+      addTearDown(maya.container.dispose);
+      addTearDown(liamPhone.container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: liamPhone.container,
+          child: MaterialApp(
+            theme: AppTheme.light,
+            builder: (context, child) => CallGate(child: child!),
+            home: const Scaffold(body: Text('Chats')),
+          ),
+        ),
+      );
+
+      await tester.runAsync(() async {
+        await maya.controller.start(liam, video: true);
+        await _settle();
+      });
+      await tester.pump();
+      expect(find.text('Incoming video call'), findsOneWidget);
+
+      await tester.tap(find.bySemanticsLabel('Answer'));
+      await tester.runAsync(_settle);
+      await tester.pump();
+      // Our own picture fills the screen until the link is up.
+      expect(find.byKey(const Key('local-video')), findsOneWidget);
+      expect(find.byKey(const Key('remote-video')), findsNothing);
+
+      liamPhone.media.onConnected!(true);
+      await tester.pump();
+      expect(find.byKey(const Key('remote-video')), findsOneWidget);
+      expect(find.byKey(const Key('local-video')), findsOneWidget);
+      expect(find.bySemanticsLabel('Flip'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.bySemanticsLabel('Camera off'));
+      await tester.pump();
+      expect(find.byKey(const Key('local-video')), findsNothing);
+      expect(find.bySemanticsLabel('Camera on'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.bySemanticsLabel('End call'));
+      await tester.runAsync(_settle);
+      await tester.pump();
+      expect(find.text('Call ended'), findsOneWidget);
+      await tester.pump(CallController.endedNotice);
+      await tester.pump();
+      expect(find.byType(CallScreen), findsNothing);
+    });
+  }
 
   for (final size in const [Size(320, 568), Size(430, 932)]) {
     for (final dark in [false, true]) {

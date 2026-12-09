@@ -436,6 +436,21 @@ class _Header extends ConsumerWidget {
                 ),
                 if (person != null)
                   IconButton(
+                    tooltip: 'Video call',
+                    onPressed: () => ref
+                        .read(callProvider.notifier)
+                        .start(person, video: true),
+                    constraints: const BoxConstraints.tightFor(
+                      width: AppSizes.control,
+                      height: AppSizes.control,
+                    ),
+                    icon: Icon(
+                      Icons.videocam_outlined,
+                      color: colors.textPrimary,
+                    ),
+                  ),
+                if (person != null)
+                  IconButton(
                     tooltip: 'Voice call',
                     onPressed: () =>
                         ref.read(callProvider.notifier).start(person),

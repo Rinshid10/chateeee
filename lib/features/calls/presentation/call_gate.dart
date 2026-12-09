@@ -8,6 +8,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../application/call_controller.dart';
+import '../data/call_media.dart';
 
 /// Sits above every screen, listens for incoming calls and covers the app
 /// with the call screen while a call is ringing or in progress.
@@ -52,7 +53,9 @@ class CallScreen extends ConsumerWidget {
 
     final Widget status = switch (call.phase) {
       CallPhase.outgoing => const Text('Ringing…'),
-      CallPhase.incoming => const Text('Incoming voice call'),
+      CallPhase.incoming => Text(
+        call.video ? 'Incoming video call' : 'Incoming voice call',
+      ),
       CallPhase.connecting => const Text('Connecting…'),
       CallPhase.active => _CallClock(since: call.connectedAt ?? DateTime.now()),
       _ => Text(call.message ?? 'Call ended'),
@@ -69,7 +72,7 @@ class CallScreen extends ConsumerWidget {
         ),
         _CallButton(
           label: 'Answer',
-          icon: Icons.call,
+          icon: call.video ? Icons.videocam : Icons.call,
           background: colors.primary,
           foreground: colors.onPrimary,
           onTap: controller.accept,
@@ -92,8 +95,26 @@ class CallScreen extends ConsumerWidget {
           foreground: colors.surface,
           onTap: controller.hangUp,
         ),
-        // A browser picks the output device itself.
-        if (!kIsWeb)
+        if (call.video)
+          _CallButton(
+            label: call.cameraOn ? 'Camera off' : 'Camera on',
+            icon: call.cameraOn ? Icons.videocam_outlined : Icons.videocam_off,
+            background: call.cameraOn ? colors.surface : colors.primary,
+            foreground: call.cameraOn ? colors.textPrimary : colors.onPrimary,
+            outlined: call.cameraOn,
+            onTap: controller.toggleCamera,
+          ),
+        // A browser has one camera and picks the output device itself.
+        if (call.video && !kIsWeb)
+          _CallButton(
+            label: 'Flip',
+            icon: Icons.cameraswitch_outlined,
+            background: colors.surface,
+            foreground: colors.textPrimary,
+            outlined: true,
+            onTap: controller.switchCamera,
+          ),
+        if (!call.video && !kIsWeb)
           _CallButton(
             label: call.speaker ? 'Speaker off' : 'Speaker',
             icon: call.speaker ? Icons.volume_up : Icons.volume_up_outlined,
@@ -104,6 +125,98 @@ class CallScreen extends ConsumerWidget {
           ),
       ],
     };
+
+    // Ringing in and the closing notice look the same for both kinds of call.
+    if (call.video &&
+        call.phase != CallPhase.incoming &&
+        call.phase != CallPhase.ended) {
+      final media = ref.watch(callMediaProvider);
+      final active = call.phase == CallPhase.active;
+      final Widget cameraOff = Center(
+        child: Icon(Icons.videocam_off, color: colors.textSecondary),
+      );
+
+      return Material(
+        color: colors.background,
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: Column(
+              children: [
+                Text(
+                  name,
+                  style: text.titleMedium,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                Semantics(
+                  liveRegion: true,
+                  child: DefaultTextStyle.merge(
+                    style: text.bodyMedium?.copyWith(
+                      color: colors.textSecondary,
+                    ),
+                    child: status,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Expanded(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(AppRadius.lg),
+                    child: ColoredBox(
+                      color: colors.surfaceContainer,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          // Until the other person is there, show ourselves.
+                          if (active)
+                            media.remoteView()
+                          else if (!call.mediaReady)
+                            const SizedBox.shrink()
+                          else if (call.cameraOn)
+                            media.localView()
+                          else
+                            cameraOff,
+                          if (active)
+                            Positioned(
+                              top: AppSpacing.sm,
+                              right: AppSpacing.sm,
+                              width: 96,
+                              height: 128,
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.md,
+                                ),
+                                child: ColoredBox(
+                                  color: colors.surface,
+                                  child: call.cameraOn
+                                      ? media.localView()
+                                      : cameraOff,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                SizedBox(
+                  height: 92,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Four buttons share a narrow phone evenly.
+                      for (final action in actions) Expanded(child: action),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
 
     return Material(
       color: colors.background,
@@ -208,6 +321,9 @@ class _CallButton extends StatelessWidget {
           const SizedBox(height: AppSpacing.xs),
           Text(
             label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
             style: context.text.labelSmall?.copyWith(
               color: colors.textSecondary,
             ),

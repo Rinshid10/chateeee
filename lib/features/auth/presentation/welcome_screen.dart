@@ -50,7 +50,7 @@ class WelcomeScreen extends StatelessWidget {
                           ),
                           const SizedBox(height: AppSpacing.lg),
                           Text(
-                            'Leaf Chat',
+                            'radiooooyeeee',
                             style: context.text.headlineLarge,
                             textAlign: TextAlign.center,
                           ),

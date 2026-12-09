@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 
@@ -7,16 +8,34 @@ class CallMicrophoneUnavailable implements Exception {
   const CallMicrophoneUnavailable();
 }
 
+/// Thrown when the camera (or microphone) cannot be opened for a video call.
+class CallCameraUnavailable implements Exception {
+  const CallCameraUnavailable();
+}
+
 /// The audio side of one call: microphone, the link to the other person and
 /// their sound.
 abstract class CallMedia {
   /// Opens the microphone and prepares the link. [onIce] gets network
   /// details to pass to the other person; [onConnected] reports the link
   /// coming up (true) or failing (false).
+  /// With [video] the camera is opened too.
   Future<void> open({
+    required bool video,
     required void Function(Map<String, dynamic> candidate) onIce,
     required void Function(bool connected) onConnected,
   });
+
+  /// Our own camera picture, for a video call.
+  Widget localView();
+
+  /// The other person's picture, for a video call.
+  Widget remoteView();
+
+  void setCameraOn(bool on);
+
+  /// Swaps between the front and back camera.
+  Future<void> switchCamera();
 
   Future<Map<String, dynamic>> createOffer();
   Future<Map<String, dynamic>> createAnswer(Map<String, dynamic> offer);
@@ -36,7 +55,9 @@ final callMediaProvider = Provider<CallMedia>((ref) {
 class WebRtcCallMedia implements CallMedia {
   RTCPeerConnection? _connection;
   MediaStream? _microphone;
-  RTCVideoRenderer? _speaker;
+  RTCVideoRenderer? _remote;
+  RTCVideoRenderer? _local;
+  bool _frontCamera = true;
   bool _remoteSet = false;
   final _pendingIce = <RTCIceCandidate>[];
 
@@ -55,6 +76,7 @@ class WebRtcCallMedia implements CallMedia {
 
   @override
   Future<void> open({
+    required bool video,
     required void Function(Map<String, dynamic> candidate) onIce,
     required void Function(bool connected) onConnected,
   }) async {
@@ -64,16 +86,40 @@ class WebRtcCallMedia implements CallMedia {
     try {
       microphone = await navigator.mediaDevices.getUserMedia({
         'audio': true,
-        'video': false,
+        'video': video ? {'facingMode': 'user'} : false,
       });
     } catch (_) {
+      if (video) throw const CallCameraUnavailable();
       throw const CallMicrophoneUnavailable();
     }
     _microphone = microphone;
+    _frontCamera = true;
+
+    // Phones play the other person's audio on their own; a browser needs it
+    // attached to a media element, and video needs one everywhere.
+    if (video || kIsWeb) {
+      final remote = RTCVideoRenderer();
+      await remote.initialize();
+      _remote = remote;
+    }
+    if (video) {
+      final local = RTCVideoRenderer();
+      await local.initialize();
+      local.srcObject = microphone;
+      _local = local;
+    }
+    if (!kIsWeb) {
+      // Video calls are held in front of you; voice calls at the ear.
+      try {
+        await Helper.setSpeakerphoneOn(video);
+      } catch (_) {
+        // Not available on this device.
+      }
+    }
 
     final connection = await createPeerConnection(_config);
     _connection = connection;
-    for (final track in microphone.getAudioTracks()) {
+    for (final track in microphone.getTracks()) {
       await connection.addTrack(track, microphone);
     }
 
@@ -89,20 +135,52 @@ class WebRtcCallMedia implements CallMedia {
         onConnected(false);
       }
     };
-    connection.onTrack = (event) async {
-      // Phones play the other person's audio on their own; a browser needs
-      // it attached to an (invisible) media element.
-      if (!kIsWeb || event.streams.isEmpty) return;
-      final speaker = _speaker ??= RTCVideoRenderer();
-      await speaker.initialize();
-      speaker.srcObject = event.streams.first;
+    connection.onTrack = (event) {
+      if (event.streams.isEmpty) return;
+      _remote?.srcObject = event.streams.first;
     };
+  }
+
+  @override
+  Widget localView() {
+    final local = _local;
+    if (local == null) return const SizedBox.shrink();
+    return RTCVideoView(
+      local,
+      mirror: _frontCamera,
+      objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,
+    );
+  }
+
+  @override
+  Widget remoteView() {
+    final remote = _remote;
+    if (remote == null) return const SizedBox.shrink();
+    return RTCVideoView(
+      remote,
+      objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,
+    );
+  }
+
+  @override
+  void setCameraOn(bool on) {
+    for (final track in _microphone?.getVideoTracks() ?? <MediaStreamTrack>[]) {
+      track.enabled = on;
+    }
+  }
+
+  @override
+  Future<void> switchCamera() async {
+    final tracks = _microphone?.getVideoTracks() ?? <MediaStreamTrack>[];
+    if (tracks.isEmpty) return;
+    await Helper.switchCamera(tracks.first);
+    _frontCamera = !_frontCamera;
   }
 
   @override
   Future<Map<String, dynamic>> createOffer() async {
     final connection = _connection!;
-    final offer = await connection.createOffer({'offerToReceiveAudio': true});
+    final offer = await connection.createOffer();
     await connection.setLocalDescription(offer);
     return Map<String, dynamic>.from(offer.toMap() as Map);
   }
@@ -170,16 +248,19 @@ class WebRtcCallMedia implements CallMedia {
   Future<void> close() async {
     final connection = _connection;
     final microphone = _microphone;
-    final speaker = _speaker;
+    final renderers = [_remote, _local];
     _connection = null;
     _microphone = null;
-    _speaker = null;
+    _remote = null;
+    _local = null;
     _remoteSet = false;
     _pendingIce.clear();
 
     try {
-      speaker?.srcObject = null;
-      await speaker?.dispose();
+      for (final renderer in renderers) {
+        renderer?.srcObject = null;
+        await renderer?.dispose();
+      }
       for (final track in microphone?.getTracks() ?? <MediaStreamTrack>[]) {
         await track.stop();
       }

@@ -99,7 +99,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                             ? 'No one here yet'
                             : 'No one found',
                         message: _query.isEmpty
-                            ? 'People appear here once they join Leaf Chat.'
+                            ? 'People appear here once they join radiooooyeeee.'
                             : 'Check the spelling or try another name.',
                       ),
                     AsyncData(:final value) => RefreshIndicator(
