@@ -19,9 +19,18 @@ class CallSignal {
     this.data = const {},
   });
 
+  /// Reads a Realtime broadcast. The Supabase client sends our fields next
+  /// to its own `type` and `event`; other clients nest them under `payload`.
+  static CallSignal? fromBroadcast(Map<String, dynamic> message) {
+    final inner = message['payload'];
+    return fromPayload(
+      inner is Map ? Map<String, dynamic>.from(inner) : message,
+    );
+  }
+
   static CallSignal? fromPayload(Map<String, dynamic> payload) {
     final type = CallSignalType.values
-        .where((t) => t.name == payload['type'])
+        .where((t) => t.name == payload[_kind])
         .firstOrNull;
     final callId = payload['call_id'];
     final from = payload['from'];
@@ -35,6 +44,9 @@ class CallSignal {
     );
   }
 
+  // Not `type`: the Supabase client overwrites that key when sending.
+  static const _kind = 'signal';
+
   final CallSignalType type;
   final String callId;
 
@@ -43,7 +55,7 @@ class CallSignal {
   final Map<String, dynamic> data;
 
   Map<String, dynamic> toPayload() => {
-    'type': type.name,
+    _kind: type.name,
     'call_id': callId,
     'from': from,
     'data': data,
@@ -96,7 +108,7 @@ class SupabaseCallSignaling implements CallSignaling {
         .onBroadcast(
           event: _event,
           callback: (payload) {
-            final signal = CallSignal.fromPayload(payload);
+            final signal = CallSignal.fromBroadcast(payload);
             if (signal != null) onSignal(signal);
           },
         );

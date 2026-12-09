@@ -155,6 +155,33 @@ Future<void> _settle() async {
 }
 
 void main() {
+  test('reads a signal from a Realtime broadcast as it arrives', () {
+    const sent = CallSignal(
+      type: CallSignalType.invite,
+      callId: 'c1',
+      from: 'u1',
+      data: {'to': 'u2'},
+    );
+    // What the Supabase client does to a payload when sending it.
+    final wire = sent.toPayload()
+      ..['type'] = 'broadcast'
+      ..['event'] = 'call';
+    final signal = CallSignal.fromBroadcast(wire);
+    expect(
+      CallSignal.fromBroadcast({
+        'event': 'call',
+        'type': 'broadcast',
+        'payload': sent.toPayload(),
+      })?.type,
+      CallSignalType.invite,
+    );
+    expect(signal?.type, CallSignalType.invite);
+    expect(signal?.callId, 'c1');
+    expect(signal?.from, 'u1');
+    expect(signal?.data['to'], 'u2');
+    expect(CallSignal.fromBroadcast(const {'type': 'broadcast'}), isNull);
+  });
+
   setUpAll(() => AppTheme.useSystemFont = true);
 
   const liam = Profile(id: 'liam', name: 'Liam');
