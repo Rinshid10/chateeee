@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../data/pin_store.dart';
@@ -118,7 +117,7 @@ class _PinPadState extends State<PinPad> {
                   ),
                   alignment: Alignment.center,
                   child: Icon(
-                    Symbols.lock,
+                    Icons.lock_outline,
                     size: 28,
                     color: colors.onPrimaryContainer,
                   ),
@@ -195,7 +194,7 @@ class _PinPadState extends State<PinPad> {
                         semanticLabel: 'Delete',
                         onTap: _backspace,
                         child: Icon(
-                          Symbols.backspace,
+                          Icons.backspace_outlined,
                           color: colors.textSecondary,
                         ),
                       ),

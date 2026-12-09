@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../core/errors/error_messages.dart';
 import '../../../core/router/app_router.dart';
@@ -178,7 +177,7 @@ class _CheckInbox extends StatelessWidget {
               children: [
                 Expanded(
                   child: MessageView(
-                    icon: Symbols.mark_email_unread,
+                    icon: Icons.mark_email_unread_outlined,
                     title: 'Check your inbox',
                     message:
                         'We sent a confirmation link to $email. '

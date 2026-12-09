@@ -39,59 +39,60 @@ const _elena = Profile(
 final _now = DateTime.now();
 
 List<ConversationSummary> _chats() => [
-      ConversationSummary(
-        conversationId: 'c1',
-        lastMessageAt: _now,
-        other: _liam,
-        lastMessageContent: 'See you at the botanical garden at 4, bring tea',
-        lastMessageSenderId: 'liam',
-        unreadCount: 2,
-      ),
-      ConversationSummary(
-        conversationId: 'c2',
-        lastMessageAt: _now.subtract(const Duration(days: 1)),
-        other: _elena,
-        lastMessageContent: 'Sent over the notes from this morning',
-        lastMessageSenderId: 'me',
-        lastMessageCreatedAt: _now.subtract(const Duration(days: 1)),
-        otherLastReadAt: _now,
-        unreadCount: 0,
-      ),
-    ];
+  ConversationSummary(
+    conversationId: 'c1',
+    lastMessageAt: _now,
+    other: _liam,
+    lastMessageContent: 'See you at the botanical garden at 4, bring tea',
+    lastMessageSenderId: 'liam',
+    unreadCount: 2,
+  ),
+  ConversationSummary(
+    conversationId: 'c2',
+    lastMessageAt: _now.subtract(const Duration(days: 1)),
+    other: _elena,
+    lastMessageContent: 'Sent over the notes from this morning',
+    lastMessageSenderId: 'me',
+    lastMessageCreatedAt: _now.subtract(const Duration(days: 1)),
+    otherLastReadAt: _now,
+    unreadCount: 0,
+  ),
+];
 
 List<ChatMessage> _messages() => [
-      ChatMessage(
-        id: 'm1',
-        conversationId: 'c1',
-        senderId: 'liam',
-        content: 'Hey Maya! Are you still heading to the conservatory this '
-            'afternoon?',
-        createdAt: _now.subtract(const Duration(days: 1, minutes: 9)),
-      ),
-      ChatMessage(
-        id: 'm2',
-        conversationId: 'c1',
-        senderId: 'me',
-        content: 'Yes, leaving in about twenty minutes.',
-        createdAt: _now.subtract(const Duration(minutes: 8)),
-      ),
-      ChatMessage(
-        id: 'm3',
-        conversationId: 'c1',
-        senderId: 'me',
-        content: 'Supercalifragilisticexpialidocious' * 4,
-        createdAt: _now.subtract(const Duration(minutes: 2)),
-        status: MessageStatus.failed,
-      ),
-      ChatMessage(
-        id: 'm4',
-        conversationId: 'c1',
-        senderId: 'me',
-        content: 'On my way',
-        createdAt: _now.subtract(const Duration(minutes: 1)),
-        status: MessageStatus.sending,
-      ),
-    ];
+  ChatMessage(
+    id: 'm1',
+    conversationId: 'c1',
+    senderId: 'liam',
+    content:
+        'Hey Maya! Are you still heading to the conservatory this '
+        'afternoon?',
+    createdAt: _now.subtract(const Duration(days: 1, minutes: 9)),
+  ),
+  ChatMessage(
+    id: 'm2',
+    conversationId: 'c1',
+    senderId: 'me',
+    content: 'Yes, leaving in about twenty minutes.',
+    createdAt: _now.subtract(const Duration(minutes: 8)),
+  ),
+  ChatMessage(
+    id: 'm3',
+    conversationId: 'c1',
+    senderId: 'me',
+    content: 'Supercalifragilisticexpialidocious' * 4,
+    createdAt: _now.subtract(const Duration(minutes: 2)),
+    status: MessageStatus.failed,
+  ),
+  ChatMessage(
+    id: 'm4',
+    conversationId: 'c1',
+    senderId: 'me',
+    content: 'On my way',
+    createdAt: _now.subtract(const Duration(minutes: 1)),
+    status: MessageStatus.sending,
+  ),
+];
 
 // -------------------------------------------------------------------- fakes
 
@@ -132,10 +133,7 @@ class _FakeOnline extends OnlineUsersController {
 
 // ------------------------------------------------------------------ harness
 
-const _sizes = {
-  'small phone': Size(320, 568),
-  'large phone': Size(430, 932),
-};
+const _sizes = {'small phone': Size(320, 568), 'large phone': Size(430, 932)};
 
 Future<void> _pump(
   WidgetTester tester,
@@ -165,8 +163,9 @@ Future<void> _pump(
         onlineUsersProvider.overrideWith(_FakeOnline.new),
         myProfileProvider.overrideWith(_FakeProfile.new),
         chatListProvider.overrideWith(() => _FakeChatList(chats ?? _chats())),
-        contactsSearchProvider
-            .overrideWith((ref, query) async => [_elena, _liam]),
+        contactsSearchProvider.overrideWith(
+          (ref, query) async => [_elena, _liam],
+        ),
         conversationProvider.overrideWith2(
           (id) => _FakeConversation(
             id,
@@ -248,12 +247,7 @@ void main() {
       });
 
       testWidgets('Edit profile ($label)', (tester) async {
-        await _pump(
-          tester,
-          const EditProfileScreen(),
-          size: size,
-          dark: dark,
-        );
+        await _pump(tester, const EditProfileScreen(), size: size, dark: dark);
         expect(find.widgetWithText(TextFormField, 'Maya Lin'), findsOneWidget);
         expect(find.text('Save'), findsOneWidget);
         expect(tester.takeException(), isNull);
@@ -304,8 +298,9 @@ void main() {
     expect(find.text('No matches'), findsOneWidget);
   });
 
-  testWidgets('errors are shown in friendly words, never raw exceptions',
-      (tester) async {
+  testWidgets('errors are shown in friendly words, never raw exceptions', (
+    tester,
+  ) async {
     tester.view.physicalSize = phone;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -331,8 +326,9 @@ void main() {
     expect(find.textContaining('secret internal detail'), findsNothing);
   });
 
-  testWidgets('Conversation shows an empty state before the first message',
-      (tester) async {
+  testWidgets('Conversation shows an empty state before the first message', (
+    tester,
+  ) async {
     await _pump(
       tester,
       const ConversationScreen(conversationId: 'c9'),
@@ -359,8 +355,8 @@ void main() {
     final preferences = await SharedPreferences.getInstance();
     BuildContext context() => tester.element(find.byType(SettingsScreen));
     Finder switchNamed(String label) => find.byWidgetPredicate(
-          (widget) => widget is AppSwitch && widget.semanticLabel == label,
-        );
+      (widget) => widget is AppSwitch && widget.semanticLabel == label,
+    );
 
     expect(Theme.of(context()).brightness, Brightness.light);
 

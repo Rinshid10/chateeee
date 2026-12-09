@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:material_symbols_icons/symbols.dart';
 
 import '../theme/app_theme.dart';
 
@@ -46,7 +45,7 @@ class MessageView extends StatelessWidget {
     required this.message,
     VoidCallback? onRetry,
     this.title = 'Something went wrong',
-  }) : icon = Symbols.cloud_off,
+  }) : icon = Icons.cloud_off_outlined,
        actionLabel = onRetry == null ? null : 'Try again',
        onAction = onRetry;
 

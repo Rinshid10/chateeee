@@ -12,10 +12,7 @@ import 'package:lestsschatee/features/auth/presentation/sign_up_screen.dart';
 import 'package:lestsschatee/features/auth/presentation/welcome_screen.dart';
 
 /// Smallest and largest phone sizes the layouts are checked against.
-const _phones = {
-  'small phone': Size(320, 568),
-  'large phone': Size(430, 932),
-};
+const _phones = {'small phone': Size(320, 568), 'large phone': Size(430, 932)};
 
 Future<void> _pump(
   WidgetTester tester,
@@ -57,19 +54,24 @@ void main() {
 
   group('themes', () {
     test('light and dark use the Figma palette', () {
-      expect(AppTheme.light.extension<AppColors>()!.primary,
-          const Color(0xFF3E9B6E));
+      expect(
+        AppTheme.light.extension<AppColors>()!.primary,
+        const Color(0xFF3E9B6E),
+      );
       expect(AppTheme.light.scaffoldBackgroundColor, const Color(0xFFFAFBF9));
-      expect(AppTheme.dark.extension<AppColors>()!.primary,
-          const Color(0xFF6FCF97));
+      expect(
+        AppTheme.dark.extension<AppColors>()!.primary,
+        const Color(0xFF6FCF97),
+      );
       expect(AppTheme.dark.scaffoldBackgroundColor, const Color(0xFF101412));
       expect(AppTheme.dark.brightness, Brightness.dark);
     });
   });
 
   group('MessageBubble', () {
-    testWidgets('shows text, time and a read tick for my message',
-        (tester) async {
+    testWidgets('shows text, time and a read tick for my message', (
+      tester,
+    ) async {
       await _pump(
         tester,
         Scaffold(
@@ -98,8 +100,9 @@ void main() {
       expect(retried, isTrue);
     });
 
-    testWidgets('long text wraps without overflowing on a small phone',
-        (tester) async {
+    testWidgets('long text wraps without overflowing on a small phone', (
+      tester,
+    ) async {
       await _pump(
         tester,
         Scaffold(
@@ -117,8 +120,9 @@ void main() {
     });
   });
 
-  testWidgets('TwoLineTile ellipsises long content and shows the badge',
-      (tester) async {
+  testWidgets('TwoLineTile ellipsises long content and shows the badge', (
+    tester,
+  ) async {
     await _pump(
       tester,
       Scaffold(
@@ -139,8 +143,9 @@ void main() {
     expect(find.text('99+'), findsOneWidget);
   });
 
-  testWidgets('PrimaryButton shows a spinner and ignores taps while loading',
-      (tester) async {
+  testWidgets('PrimaryButton shows a spinner and ignores taps while loading', (
+    tester,
+  ) async {
     var taps = 0;
     await _pump(
       tester,
@@ -215,8 +220,9 @@ void main() {
     }
   });
 
-  testWidgets('Sign in validates the form before calling the server',
-      (tester) async {
+  testWidgets('Sign in validates the form before calling the server', (
+    tester,
+  ) async {
     await _pump(tester, const SignInScreen());
 
     await tester.tap(find.text('Continue'));

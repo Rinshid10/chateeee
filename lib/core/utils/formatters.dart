@@ -58,3 +58,9 @@ String initialsOf(String name) {
 extension on String {
   Iterable<String> get characters => runes.map(String.fromCharCode);
 }
+
+/// "0:07", "2:15": the length of a voice message.
+String formatClock(Duration duration) {
+  final seconds = duration.inSeconds < 0 ? 0 : duration.inSeconds;
+  return '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
+}

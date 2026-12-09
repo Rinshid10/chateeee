@@ -45,8 +45,9 @@ void main() {
   });
 
   for (final size in const [Size(320, 568), Size(430, 932)]) {
-    testWidgets('locks on start and unlocks with the MPIN ($size)',
-        (tester) async {
+    testWidgets('locks on start and unlocks with the MPIN ($size)', (
+      tester,
+    ) async {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);

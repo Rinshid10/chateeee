@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../core/errors/error_messages.dart';
 import '../../../core/models/profile.dart';
@@ -94,8 +93,8 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                       MessageView.empty(
                         key: const ValueKey('empty'),
                         icon: _query.isEmpty
-                            ? Symbols.group
-                            : Symbols.search_off,
+                            ? Icons.group_outlined
+                            : Icons.search_off,
                         title: _query.isEmpty
                             ? 'No one here yet'
                             : 'No one found',

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../core/errors/error_messages.dart';
 import '../../../core/router/app_router.dart';
@@ -124,7 +123,7 @@ class SettingsScreen extends ConsumerWidget {
                             ),
                             const SizedBox(width: AppSpacing.md),
                             Icon(
-                              Symbols.chevron_right,
+                              Icons.chevron_right,
                               size: 22,
                               color: colors.textSecondary,
                             ),
@@ -133,7 +132,7 @@ class SettingsScreen extends ConsumerWidget {
                         AsyncError(:final error) => Row(
                           children: [
                             Icon(
-                              Symbols.cloud_off,
+                              Icons.cloud_off_outlined,
                               color: colors.textSecondary,
                             ),
                             const SizedBox(width: AppSpacing.md),
@@ -166,7 +165,7 @@ class SettingsScreen extends ConsumerWidget {
                       child: Column(
                         children: [
                           _SettingsRow(
-                            icon: Symbols.brightness_auto,
+                            icon: Icons.brightness_auto_outlined,
                             label: 'Use device theme',
                             trailing: AppSwitch(
                               semanticLabel: 'Use device theme',
@@ -182,7 +181,7 @@ class SettingsScreen extends ConsumerWidget {
                           ),
                           const Divider(),
                           _SettingsRow(
-                            icon: Symbols.dark_mode,
+                            icon: Icons.dark_mode_outlined,
                             label: 'Dark mode',
                             trailing: AppSwitch(
                               semanticLabel: 'Dark mode',
@@ -205,7 +204,7 @@ class SettingsScreen extends ConsumerWidget {
                       child: Column(
                         children: [
                           _SettingsRow(
-                            icon: Symbols.lock,
+                            icon: Icons.lock_outline,
                             label: 'App lock (MPIN)',
                             trailing: AppSwitch(
                               semanticLabel: 'App lock (MPIN)',
@@ -237,10 +236,10 @@ class SettingsScreen extends ConsumerWidget {
                                 }
                               },
                               child: _SettingsRow(
-                                icon: Symbols.password,
+                                icon: Icons.password,
                                 label: 'Change MPIN',
                                 trailing: Icon(
-                                  Symbols.chevron_right,
+                                  Icons.chevron_right,
                                   size: 22,
                                   color: colors.textSecondary,
                                 ),
@@ -257,7 +256,7 @@ class SettingsScreen extends ConsumerWidget {
                       padding: EdgeInsets.zero,
                       onTap: () => _logOut(context, ref),
                       child: _SettingsRow(
-                        icon: Symbols.logout,
+                        icon: Icons.logout,
                         label: 'Log out',
                         color: colors.error,
                       ),

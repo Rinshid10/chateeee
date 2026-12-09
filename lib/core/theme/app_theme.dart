@@ -53,7 +53,7 @@ abstract final class AppTheme {
       scaffoldBackgroundColor: c.background,
       extensions: [c],
       textTheme: textTheme,
-      iconTheme: IconThemeData(color: c.textPrimary, size: 24, weight: 600),
+      iconTheme: IconThemeData(color: c.textPrimary, size: 24),
       dividerTheme: DividerThemeData(color: c.outline, thickness: 1, space: 1),
       splashFactory: InkSparkle.splashFactory,
       progressIndicatorTheme: ProgressIndicatorThemeData(color: c.primary),

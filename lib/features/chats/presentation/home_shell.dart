@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../core/presence/online_users_controller.dart';
 import '../../../core/theme/app_theme.dart';
@@ -82,9 +81,17 @@ class HomeBottomNav extends StatelessWidget {
   final ValueChanged<int> onSelect;
 
   static const _items = [
-    (icon: Symbols.chat_bubble, label: 'Chats'),
-    (icon: Symbols.group, label: 'Contacts'),
-    (icon: Symbols.settings, label: 'Settings'),
+    (
+      icon: Icons.chat_bubble_outline,
+      selectedIcon: Icons.chat_bubble,
+      label: 'Chats',
+    ),
+    (icon: Icons.group_outlined, selectedIcon: Icons.group, label: 'Contacts'),
+    (
+      icon: Icons.settings_outlined,
+      selectedIcon: Icons.settings,
+      label: 'Settings',
+    ),
   ];
 
   @override
@@ -108,7 +115,9 @@ class HomeBottomNav extends StatelessWidget {
                   if (i > 0) const SizedBox(width: AppSpacing.sm),
                   Expanded(
                     child: _NavItem(
-                      icon: _items[i].icon,
+                      icon: i == index
+                          ? _items[i].selectedIcon
+                          : _items[i].icon,
                       label: _items[i].label,
                       selected: i == index,
                       onTap: () => onSelect(i),
@@ -169,7 +178,6 @@ class _NavItem extends StatelessWidget {
                 child: Icon(
                   icon,
                   size: 22,
-                  fill: selected ? 1 : 0,
                   color: selected
                       ? colors.onPrimaryContainer
                       : colors.textSecondary,

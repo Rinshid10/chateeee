@@ -7,8 +7,9 @@ import 'package:lestsschatee/features/conversation/presentation/attachment_viewe
 void main() {
   setUpAll(() => AppTheme.useSystemFont = true);
 
-  testWidgets('photo viewer opens full screen with download and close',
-      (tester) async {
+  testWidgets('photo viewer opens full screen with download and close', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       ProviderScope(
         child: MaterialApp(

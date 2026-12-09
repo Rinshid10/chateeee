@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../core/errors/error_messages.dart';
 import '../../../core/models/conversation_summary.dart';
@@ -49,7 +48,7 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen> {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.md),
         ),
-        child: const Icon(Symbols.edit_square),
+        child: const Icon(Icons.edit_square),
       ),
       body: SafeArea(
         bottom: false,
@@ -107,7 +106,7 @@ class _ChatList extends ConsumerWidget {
       return RefreshIndicator(
         onRefresh: refresh,
         child: MessageView.empty(
-          icon: Symbols.chat_bubble,
+          icon: Icons.chat_bubble_outline,
           title: 'No conversations yet',
           message: 'Find someone in Contacts and say hello.',
           actionLabel: 'Start a chat',
@@ -128,7 +127,7 @@ class _ChatList extends ConsumerWidget {
 
     if (visible.isEmpty) {
       return const MessageView.empty(
-        icon: Symbols.search_off,
+        icon: Icons.search_off,
         title: 'No matches',
         message: 'Try a different name or word.',
       );

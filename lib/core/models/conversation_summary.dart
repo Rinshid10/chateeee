@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import 'chat_message.dart';
 import 'profile.dart';
 
 /// One row of the chat list.
@@ -53,6 +54,7 @@ class ConversationSummary {
   /// Text shown under the name in the chat list.
   String get preview {
     if (lastMessageContent.trim().isNotEmpty) return lastMessageContent.trim();
+    if (isVoiceAttachment(lastMessageAttachmentUrl)) return 'Voice message';
     if (lastMessageAttachmentUrl != null) return 'Photo';
     return '';
   }

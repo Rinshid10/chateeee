@@ -1,11 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../core/errors/error_messages.dart';
+import '../../../core/models/chat_message.dart';
 import '../../../core/models/profile.dart';
 import '../../../core/presence/online_users_controller.dart';
 import '../../../core/router/app_router.dart';
@@ -18,9 +19,13 @@ import '../../../core/widgets/app_scaffold_parts.dart';
 import '../../../core/widgets/message_bubble.dart';
 import '../../../core/widgets/message_input_bar.dart';
 import '../../../core/widgets/state_views.dart';
+import '../../calls/application/call_controller.dart';
 import '../application/conversation_controller.dart';
 import '../data/messages_repository.dart';
+import '../data/voice_recorder.dart';
 import 'attachment_viewer.dart';
+import 'message_actions.dart';
+import 'voice_message.dart';
 
 /// Signed link for a private attachment, cached while the screen is open.
 final _attachmentUrlProvider = FutureProvider.autoDispose
@@ -52,6 +57,20 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
   /// Ids already drawn once, so each new message animates in only one time.
   final _animated = <String>{};
   bool _attaching = false;
+  final _inputFocus = FocusNode(debugLabel: 'MessageInput');
+
+  /// The message whose text is being changed, if any.
+  ChatMessage? _editing;
+
+  /// Longest voice message; recording is sent automatically at this point.
+  static const _maxRecording = Duration(minutes: 5);
+
+  /// Keeps the recorder alive (and so the microphone released on leaving)
+  /// for as long as this screen is open.
+  late final ProviderSubscription<VoiceRecorder> _recorder;
+  DateTime? _recordingSince;
+  Timer? _recordingLimit;
+  bool _recorderBusy = false;
 
   ConversationController get _controller =>
       ref.read(conversationProvider(widget.conversationId).notifier);
@@ -60,11 +79,14 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
   void initState() {
     super.initState();
     _scroll.addListener(_onScroll);
+    _recorder = ref.listenManual(voiceRecorderProvider, (_, _) {});
   }
 
   @override
   void dispose() {
+    _recordingLimit?.cancel();
     _scroll.dispose();
+    _inputFocus.dispose();
     _input.dispose();
     super.dispose();
   }
@@ -93,9 +115,88 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
   void _send() {
     final text = _input.text;
     if (text.trim().isEmpty) return;
+    final editing = _editing;
+    if (editing != null) {
+      _stopEditing();
+      unawaited(_saveEdit(editing.id, text));
+      return;
+    }
     _input.clear();
     unawaited(_controller.sendText(text));
     _scrollToNewest();
+  }
+
+  Future<void> _saveEdit(String messageId, String text) async {
+    try {
+      await _controller.editMessage(messageId, text);
+    } catch (error) {
+      if (mounted) {
+        showAppSnackBar(
+          context,
+          friendlyError(error, fallback: "Couldn't edit that message."),
+        );
+      }
+    }
+  }
+
+  void _startEditing(ChatMessage message) {
+    _controller.setReplyingTo(null);
+    setState(() => _editing = message);
+    _input.value = TextEditingValue(
+      text: message.content,
+      selection: TextSelection.collapsed(offset: message.content.length),
+    );
+    _inputFocus.requestFocus();
+  }
+
+  void _stopEditing() {
+    setState(() => _editing = null);
+    _input.clear();
+  }
+
+  void _reply(ChatMessage message) {
+    if (_editing != null) _stopEditing();
+    _controller.setReplyingTo(message);
+    _inputFocus.requestFocus();
+  }
+
+  Future<void> _delete(ChatMessage message) async {
+    // A message that never left this phone needs no confirmation.
+    if (message.status == MessageStatus.sent &&
+        !await confirmDeleteMessage(context)) {
+      return;
+    }
+    if (_editing?.id == message.id) _stopEditing();
+    try {
+      await _controller.deleteMessage(message.id);
+    } catch (error) {
+      if (mounted) {
+        showAppSnackBar(
+          context,
+          friendlyError(error, fallback: "Couldn't delete that message."),
+        );
+      }
+    }
+  }
+
+  Future<void> _showActions(ChatMessage message) async {
+    final isMine = message.senderId == ref.read(currentUserIdProvider);
+    final actions = messageActionsFor(message, isMine: isMine);
+    if (actions.isEmpty) return;
+    unawaited(HapticFeedback.selectionClick());
+    final action = await showMessageActions(context, actions);
+    if (action == null || !mounted) return;
+    switch (action) {
+      case MessageAction.reply:
+        _reply(message);
+      case MessageAction.copy:
+        await Clipboard.setData(ClipboardData(text: message.content));
+        if (mounted) showAppSnackBar(context, 'Copied.');
+      case MessageAction.edit:
+        _startEditing(message);
+      case MessageAction.delete:
+        await _delete(message);
+    }
   }
 
   Future<void> _attach() async {
@@ -122,11 +223,93 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
     }
   }
 
+  Future<void> _startRecording() async {
+    if (_recorderBusy || _recordingSince != null || _attaching) return;
+    _recorderBusy = true;
+    try {
+      await _recorder.read().start();
+      if (!mounted) return;
+      setState(() => _recordingSince = DateTime.now());
+      _recordingLimit = Timer(_maxRecording, _sendRecording);
+    } on MicrophoneUnavailable {
+      if (mounted) {
+        showAppSnackBar(
+          context,
+          'Allow microphone access to send voice messages.',
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        showAppSnackBar(
+          context,
+          friendlyError(error, fallback: "Couldn't start recording."),
+        );
+      }
+    } finally {
+      _recorderBusy = false;
+    }
+  }
+
+  Future<void> _cancelRecording() async {
+    if (_recorderBusy || _recordingSince == null) return;
+    _recordingLimit?.cancel();
+    setState(() => _recordingSince = null);
+    try {
+      await _recorder.read().cancel();
+    } catch (_) {
+      // Nothing to keep either way.
+    }
+  }
+
+  Future<void> _sendRecording() async {
+    final since = _recordingSince;
+    if (_recorderBusy || since == null) return;
+    _recorderBusy = true;
+    _recordingLimit?.cancel();
+    final length = DateTime.now().difference(since);
+    setState(() {
+      _recordingSince = null;
+      _attaching = true;
+    });
+    try {
+      final voice = await _recorder.read().stop();
+      if (!mounted) return;
+      if (voice == null || length < const Duration(seconds: 1)) {
+        showAppSnackBar(context, 'That recording was too short.');
+        return;
+      }
+      await _controller.sendVoice(
+        bytes: voice.bytes,
+        extension: voice.extension,
+        contentType: voice.contentType,
+        length: length,
+      );
+      _scrollToNewest();
+    } catch (error) {
+      if (mounted) {
+        showAppSnackBar(
+          context,
+          friendlyError(error, fallback: "Couldn't send that voice message."),
+        );
+      }
+    } finally {
+      _recorderBusy = false;
+      if (mounted) setState(() => _attaching = false);
+    }
+  }
+
+  String _authorOf(ChatMessage message, Profile? other) =>
+      message.senderId == ref.read(currentUserIdProvider)
+      ? 'yourself'
+      : (other?.displayName ?? 'them');
+
   @override
   Widget build(BuildContext context) {
     final provider = conversationProvider(widget.conversationId);
     final conversation = ref.watch(provider);
     final other = conversation.value?.other ?? widget.initialOther;
+    final replyingTo = conversation.value?.replyingTo;
+    final editing = _editing;
 
     return Scaffold(
       body: Column(
@@ -148,6 +331,8 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
                     openedAt: _openedAt,
                     animated: _animated,
                     onRetry: (id) => unawaited(_controller.retry(id)),
+                    onReply: _reply,
+                    onLongPress: _showActions,
                   ),
                   AsyncError(:final error) => MessageView.error(
                     key: const ValueKey('error'),
@@ -164,8 +349,23 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
             controller: _input,
             enabled: conversation.hasValue,
             isAttaching: _attaching,
+            focusNode: _inputFocus,
             onSend: _send,
             onAttach: _attach,
+            contextTitle: editing != null
+                ? 'Edit message'
+                : replyingTo == null
+                ? null
+                : 'Replying to ${_authorOf(replyingTo, other)}',
+            contextText: (editing ?? replyingTo)?.summary,
+            onContextCancel: editing != null
+                ? _stopEditing
+                : () => _controller.setReplyingTo(null),
+            recordingSince: _recordingSince,
+            // No voice messages while changing a text.
+            onRecordStart: editing != null ? null : _startRecording,
+            onRecordCancel: _cancelRecording,
+            onRecordSend: _sendRecording,
             onChanged: (value) => _controller.setTyping(value.isNotEmpty),
           ),
         ],
@@ -234,6 +434,17 @@ class _Header extends ConsumerWidget {
                     ],
                   ),
                 ),
+                if (person != null)
+                  IconButton(
+                    tooltip: 'Voice call',
+                    onPressed: () =>
+                        ref.read(callProvider.notifier).start(person),
+                    constraints: const BoxConstraints.tightFor(
+                      width: AppSizes.control,
+                      height: AppSizes.control,
+                    ),
+                    icon: Icon(Icons.call_outlined, color: colors.textPrimary),
+                  ),
               ],
             ),
           ),
@@ -251,6 +462,8 @@ class _Thread extends ConsumerWidget {
     required this.openedAt,
     required this.animated,
     required this.onRetry,
+    required this.onReply,
+    required this.onLongPress,
   });
 
   final ConversationState state;
@@ -258,6 +471,20 @@ class _Thread extends ConsumerWidget {
   final DateTime openedAt;
   final Set<String> animated;
   final ValueChanged<String> onRetry;
+  final ValueChanged<ChatMessage> onReply;
+  final ValueChanged<ChatMessage> onLongPress;
+
+  Widget _quote(ChatMessage? original, String? myId, bool onPrimary) {
+    return ReplyQuote(
+      onPrimary: onPrimary,
+      author: original == null
+          ? 'Message'
+          : original.senderId == myId
+          ? 'You'
+          : (state.other?.displayName ?? 'Them'),
+      text: original?.summary ?? 'Original message unavailable',
+    );
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -266,7 +493,7 @@ class _Thread extends ConsumerWidget {
 
     if (messages.isEmpty && !state.isOtherTyping) {
       return MessageView.empty(
-        icon: Symbols.waving_hand,
+        icon: Icons.waving_hand_outlined,
         title: 'Say hello',
         message: state.other == null
             ? 'Send a message to start the conversation.'
@@ -333,14 +560,29 @@ class _Thread extends ConsumerWidget {
                     padding: const EdgeInsets.only(bottom: AppSpacing.md),
                     child: DateChip(label: formatDayLabel(message.createdAt)),
                   ),
-                MessageBubble(
-                  message: message,
-                  isMine: isMine,
-                  isRead: isMine && state.isRead(message),
-                  onRetry: () => onRetry(message.id),
-                  attachment: message.hasAttachment
-                      ? _AttachmentImage(path: message.attachmentUrl!)
-                      : null,
+                SwipeToReply(
+                  enabled:
+                      !message.isDeleted &&
+                      message.status == MessageStatus.sent,
+                  onReply: () => onReply(message),
+                  child: MessageBubble(
+                    message: message,
+                    isMine: isMine,
+                    isRead: isMine && state.isRead(message),
+                    onRetry: () => onRetry(message.id),
+                    onLongPress: () => onLongPress(message),
+                    quote: message.replyToId == null
+                        ? null
+                        : _quote(state.quotedFor(message), myId, isMine),
+                    attachment: !message.hasAttachment
+                        ? null
+                        : message.isVoice
+                        ? VoiceMessage(
+                            path: message.attachmentUrl!,
+                            isMine: isMine,
+                          )
+                        : _AttachmentImage(path: message.attachmentUrl!),
+                  ),
                 ),
               ],
             ),
@@ -441,15 +683,17 @@ class _AttachmentImage extends ConsumerWidget {
                 value,
                 fit: BoxFit.cover,
                 semanticLabel: 'Photo',
-                errorBuilder: (_, _, _) => placeholder(Symbols.broken_image),
-                loadingBuilder: (_, child, progress) =>
-                    progress == null ? child : placeholder(Symbols.image),
+                errorBuilder: (_, _, _) =>
+                    placeholder(Icons.broken_image_outlined),
+                loadingBuilder: (_, child, progress) => progress == null
+                    ? child
+                    : placeholder(Icons.image_outlined),
               ),
             ),
           ),
         ),
-        AsyncError() => placeholder(Symbols.broken_image),
-        _ => placeholder(Symbols.image),
+        AsyncError() => placeholder(Icons.broken_image_outlined),
+        _ => placeholder(Icons.image_outlined),
       },
     );
   }

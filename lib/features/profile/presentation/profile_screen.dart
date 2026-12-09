@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
-import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../core/errors/error_messages.dart';
 import '../../../core/models/profile.dart';
@@ -257,7 +256,7 @@ class _ProfileBody extends StatelessWidget {
           ),
           child: PrimaryButton(
             label: 'Edit profile',
-            icon: Symbols.edit,
+            icon: Icons.edit_outlined,
             onPressed: () => context.push(Routes.editProfile),
           ),
         ),

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:material_symbols_icons/symbols.dart';
 
 import '../theme/app_theme.dart';
 
@@ -113,7 +112,7 @@ class AppSearchField extends StatelessWidget {
         focusedBorder: border,
         prefixIcon: Padding(
           padding: const EdgeInsets.only(left: 16, right: 8),
-          child: Icon(Symbols.search, size: 22, color: colors.textSecondary),
+          child: Icon(Icons.search, size: 22, color: colors.textSecondary),
         ),
         prefixIconConstraints: const BoxConstraints(
           minHeight: AppSizes.control,
@@ -125,7 +124,7 @@ class AppSearchField extends StatelessWidget {
               : IconButton(
                   tooltip: 'Clear search',
                   icon: Icon(
-                    Symbols.close,
+                    Icons.close,
                     size: 20,
                     color: colors.textSecondary,
                   ),

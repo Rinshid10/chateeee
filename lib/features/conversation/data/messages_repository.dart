@@ -56,10 +56,37 @@ class MessagesRepository {
           'sender_id': message.senderId,
           'content': message.content,
           'attachment_url': ?message.attachmentUrl,
+          'reply_to_id': ?message.replyToId,
         })
         .select()
         .single();
     return ChatMessage.fromJson(row);
+  }
+
+  /// Changes the text of one of our own messages.
+  Future<ChatMessage> editMessage(String messageId, String content) async {
+    final row = await _client.rpc<dynamic>(
+      'edit_message',
+      params: {'p_message_id': messageId, 'p_content': content},
+    );
+    return ChatMessage.fromJson(Map<String, dynamic>.from(row as Map));
+  }
+
+  /// Deletes one of our own messages for everyone. The row stays, emptied,
+  /// so the other person sees that something was deleted.
+  Future<ChatMessage> deleteMessage(String messageId) async {
+    final row = await _client.rpc<dynamic>(
+      'delete_message',
+      params: {'p_message_id': messageId},
+    );
+    return ChatMessage.fromJson(Map<String, dynamic>.from(row as Map));
+  }
+
+  /// Messages by id: used for reply quotes whose original is not loaded.
+  Future<List<ChatMessage>> fetchByIds(List<String> ids) async {
+    if (ids.isEmpty) return const [];
+    final rows = await _client.from('messages').select().inFilter('id', ids);
+    return rows.map(ChatMessage.fromJson).toList();
   }
 
   Future<OtherParticipant?> fetchOtherParticipant({
@@ -123,6 +150,7 @@ class MessagesRepository {
   RealtimeChannel subscribe({
     required String conversationId,
     required void Function(ChatMessage message) onMessage,
+    required void Function(ChatMessage message) onMessageChanged,
     required void Function(String userId, DateTime lastReadAt) onRead,
     required void Function(String userId, bool isTyping) onTyping,
   }) {
@@ -141,6 +169,14 @@ class MessagesRepository {
           filter: filter,
           callback: (payload) =>
               onMessage(ChatMessage.fromJson(payload.newRecord)),
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.update,
+          schema: 'public',
+          table: 'messages',
+          filter: filter,
+          callback: (payload) =>
+              onMessageChanged(ChatMessage.fromJson(payload.newRecord)),
         )
         .onPostgresChanges(
           event: PostgresChangeEvent.update,

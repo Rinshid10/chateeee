@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:material_symbols_icons/symbols.dart';
 
 import '../models/chat_message.dart';
 import '../theme/app_theme.dart';
@@ -16,7 +15,9 @@ class MessageBubble extends StatelessWidget {
     required this.isMine,
     required this.isRead,
     this.attachment,
+    this.quote,
     this.onRetry,
+    this.onLongPress,
   });
 
   final ChatMessage message;
@@ -27,7 +28,11 @@ class MessageBubble extends StatelessWidget {
 
   /// Widget for the attachment, if the message has one.
   final Widget? attachment;
+
+  /// Widget for the message this one replies to, if any.
+  final Widget? quote;
   final VoidCallback? onRetry;
+  final VoidCallback? onLongPress;
 
   @override
   Widget build(BuildContext context) {
@@ -52,6 +57,11 @@ class MessageBubble extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (quote != null && !message.isDeleted)
+            Padding(
+              padding: const EdgeInsets.only(top: 4, bottom: 6),
+              child: quote,
+            ),
           if (attachment != null)
             Padding(
               padding: EdgeInsets.only(
@@ -63,7 +73,32 @@ class MessageBubble extends StatelessWidget {
                 child: attachment,
               ),
             ),
-          if (message.content.isNotEmpty)
+          if (message.isDeleted)
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.block,
+                  size: 16,
+                  color: (isMine ? colors.onPrimary : colors.textSecondary)
+                      .withValues(alpha: 0.8),
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                Flexible(
+                  child: Text(
+                    isMine
+                        ? 'You deleted this message'
+                        : 'This message was deleted',
+                    style: text.bodyLarge?.copyWith(
+                      fontStyle: FontStyle.italic,
+                      color: (isMine ? colors.onPrimary : colors.textSecondary)
+                          .withValues(alpha: 0.8),
+                    ),
+                  ),
+                ),
+              ],
+            )
+          else if (message.content.isNotEmpty)
             Text(
               message.content,
               style: text.bodyLarge?.copyWith(
@@ -79,7 +114,7 @@ class MessageBubble extends StatelessWidget {
       meta = Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Symbols.error, size: 14, color: colors.error),
+          Icon(Icons.error_outline, size: 14, color: colors.error),
           const SizedBox(width: AppSpacing.xs),
           Flexible(
             child: Text(
@@ -93,6 +128,13 @@ class MessageBubble extends StatelessWidget {
       meta = Row(
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (message.isEdited) ...[
+            Text(
+              'Edited',
+              style: text.labelSmall?.copyWith(color: colors.textSecondary),
+            ),
+            const SizedBox(width: AppSpacing.xs),
+          ],
           Text(
             formatTime(message.createdAt),
             style: text.labelSmall?.copyWith(color: colors.textSecondary),
@@ -100,7 +142,11 @@ class MessageBubble extends StatelessWidget {
           if (isMine) ...[
             const SizedBox(width: AppSpacing.xs),
             if (message.status == MessageStatus.sending)
-              Icon(Symbols.schedule, size: 14, color: colors.textSecondary)
+              Icon(
+                Icons.schedule_outlined,
+                size: 14,
+                color: colors.textSecondary,
+              )
             else
               ReadTick(isRead: isRead, size: 14),
           ],
@@ -121,6 +167,7 @@ class MessageBubble extends StatelessWidget {
           ),
           child: GestureDetector(
             onTap: failed ? onRetry : null,
+            onLongPress: onLongPress,
             child: Opacity(
               opacity: message.status == MessageStatus.sending ? 0.75 : 1,
               child: Column(
@@ -258,5 +305,66 @@ class _TypingIndicatorState extends State<TypingIndicator>
     final phase = (_controller.value - index / 3) % 1.0;
     final wave = 0.5 + 0.5 * math.cos(phase * 2 * math.pi);
     return 0.5 + 0.5 * wave;
+  }
+}
+
+/// The message being replied to, shown inside a bubble or above the input.
+class ReplyQuote extends StatelessWidget {
+  const ReplyQuote({
+    super.key,
+    required this.author,
+    required this.text,
+    this.onPrimary = false,
+  });
+
+  /// Who wrote the original ("You" or their name).
+  final String author;
+  final String text;
+
+  /// True inside a sent (filled) bubble, where colours are inverted.
+  final bool onPrimary;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final accent = onPrimary ? colors.onPrimary : colors.primary;
+    final body = onPrimary ? colors.onPrimary : colors.textSecondary;
+
+    return Semantics(
+      label: 'Reply to $author: $text',
+      child: ExcludeSemantics(
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+          decoration: BoxDecoration(
+            color: accent.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(8),
+            border: Border(left: BorderSide(color: accent, width: 3)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                author,
+                style: context.text.labelSmall?.copyWith(
+                  color: accent,
+                  fontWeight: FontWeight.w600,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              Text(
+                text,
+                style: context.text.labelLarge?.copyWith(
+                  color: body.withValues(alpha: 0.9),
+                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

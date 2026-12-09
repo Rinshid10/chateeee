@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:material_symbols_icons/symbols.dart';
 
 import '../theme/app_theme.dart';
 
@@ -40,7 +39,7 @@ class AppBackButton extends StatelessWidget {
         width: AppSizes.control,
         height: AppSizes.control,
       ),
-      icon: Icon(Symbols.arrow_back, color: context.colors.textPrimary),
+      icon: Icon(Icons.arrow_back, color: context.colors.textPrimary),
     );
   }
 }

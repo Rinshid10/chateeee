@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Leaf Chat uses the microphone so you can send voice messages and make voice calls.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Leaf Chat uses your photos so you can set a profile picture and send images.</string>
 	<key>CFBundleDevelopmentRegion</key>

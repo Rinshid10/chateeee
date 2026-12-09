@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:material_symbols_icons/symbols.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/errors/error_messages.dart';
@@ -86,7 +85,7 @@ class _AttachmentViewerState extends ConsumerState<AttachmentViewer> {
                   IconButton(
                     tooltip: 'Close',
                     onPressed: () => Navigator.of(context).pop(),
-                    icon: Icon(Symbols.close, color: colors.textPrimary),
+                    icon: Icon(Icons.close, color: colors.textPrimary),
                   ),
                   const Spacer(),
                   SizedBox.square(
@@ -104,7 +103,7 @@ class _AttachmentViewerState extends ConsumerState<AttachmentViewer> {
                             tooltip: 'Download',
                             onPressed: _download,
                             icon: Icon(
-                              Symbols.download,
+                              Icons.download_outlined,
                               color: colors.textPrimary,
                             ),
                           ),
@@ -124,7 +123,7 @@ class _AttachmentViewerState extends ConsumerState<AttachmentViewer> {
                       fit: BoxFit.contain,
                       semanticLabel: 'Photo',
                       errorBuilder: (_, _, _) => Icon(
-                        Symbols.broken_image,
+                        Icons.broken_image_outlined,
                         color: colors.textSecondary,
                         size: 40,
                       ),
